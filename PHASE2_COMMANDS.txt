@@ -1,0 +1,24 @@
+# ========================================
+# Phase 2: GitOps Promotion to Production
+# ========================================
+
+# (a) 合併到 main
+cd /home/classuser/lsap-cicd-example-app
+git checkout main
+git merge dev
+
+# (b) 修改 deploy.config
+# ⚠️ 重要：先查看 Jenkins 中 dev 分支的構建號碼（例如 build #9）
+# 然後執行：
+echo "dev-9" > deploy.config  # 替換 9 為實際的構建號碼
+git add deploy.config
+git commit -m "update deploy config to dev-9"  # 替換 9 為實際的構建號碼
+git push origin main
+
+# 等待 Jenkins 構建完成後...
+
+# (c) 在 Jenkins UI 中顯示構建成功
+
+# (d) 驗證 Production 容器
+docker ps | grep prod-app
+curl http://localhost:8082/health

@@ -13,12 +13,34 @@ pipeline {
         stage('Get Branch Name') {
             steps {
                 script {
-                    // Get branch name from git if BRANCH_NAME is not set
-                    if (!env.BRANCH_NAME || env.BRANCH_NAME.isEmpty()) {
-                        env.BRANCH_NAME = sh(
-                            script: 'git rev-parse --abbrev-ref HEAD | sed "s|origin/||"',
+                    // Get branch name - try multiple methods
+                    if (!env.BRANCH_NAME || env.BRANCH_NAME.isEmpty() || env.BRANCH_NAME == 'HEAD') {
+                        // Method 1: Use GIT_BRANCH if available
+                        def gitBranch = sh(
+                            script: 'echo ${GIT_BRANCH:-}',
                             returnStdout: true
                         ).trim()
+                        
+                        if (gitBranch && !gitBranch.isEmpty()) {
+                            env.BRANCH_NAME = gitBranch.replaceAll('origin/', '').replaceAll('.*/', '')
+                        } else {
+                            // Method 2: Get from remote branch that contains current commit
+                            def branchName = sh(
+                                script: 'git branch -r --contains HEAD | grep -E "(origin/dev|origin/main)" | head -1 | sed "s|origin/||" | xargs',
+                                returnStdout: true
+                            ).trim()
+                            
+                            if (branchName && !branchName.isEmpty()) {
+                                env.BRANCH_NAME = branchName
+                            } else {
+                                // Method 3: Try to get from git name-rev
+                                branchName = sh(
+                                    script: 'git name-rev --name-only HEAD 2>/dev/null | sed "s|remotes/origin/||" | sed "s|^origin/||" | sed "s|~.*||"',
+                                    returnStdout: true
+                                ).trim()
+                                env.BRANCH_NAME = branchName ?: 'unknown'
+                            }
+                        }
                     }
                     echo "Current branch: ${env.BRANCH_NAME}"
                 }
@@ -43,21 +65,45 @@ pipeline {
         stage('Build & Deploy') {
             when {
                 expression {
-                    def branch = env.BRANCH_NAME ?: sh(
-                        script: 'git rev-parse --abbrev-ref HEAD | sed "s|origin/||"',
-                        returnStdout: true
-                    ).trim()
-                    return branch == 'dev' || branch == 'main'
+                    def branch = env.BRANCH_NAME
+                    if (!branch || branch.isEmpty() || branch == 'HEAD' || branch == 'unknown') {
+                        // Try to get branch name
+                        def gitBranch = sh(
+                            script: 'echo ${GIT_BRANCH:-}',
+                            returnStdout: true
+                        ).trim()
+                        
+                        if (gitBranch && !gitBranch.isEmpty()) {
+                            branch = gitBranch.replaceAll('origin/', '').replaceAll('.*/', '')
+                        } else {
+                            branch = sh(
+                                script: 'git branch -r --contains HEAD | grep -E "(origin/dev|origin/main)" | head -1 | sed "s|origin/||" | xargs',
+                                returnStdout: true
+                            ).trim()
+                        }
+                        env.BRANCH_NAME = branch ?: 'unknown'
+                    }
+                    echo "Checking branch for Build & Deploy: ${env.BRANCH_NAME}"
+                    return env.BRANCH_NAME == 'dev' || env.BRANCH_NAME == 'main'
                 }
             }
             steps {
                 script {
-                    // Ensure branch name is set
-                    if (!env.BRANCH_NAME || env.BRANCH_NAME.isEmpty()) {
-                        env.BRANCH_NAME = sh(
-                            script: 'git rev-parse --abbrev-ref HEAD | sed "s|origin/||"',
+                    // Ensure branch name is set correctly
+                    if (!env.BRANCH_NAME || env.BRANCH_NAME.isEmpty() || env.BRANCH_NAME == 'HEAD' || env.BRANCH_NAME == 'unknown') {
+                        def gitBranch = sh(
+                            script: 'echo ${GIT_BRANCH:-}',
                             returnStdout: true
                         ).trim()
+                        
+                        if (gitBranch && !gitBranch.isEmpty()) {
+                            env.BRANCH_NAME = gitBranch.replaceAll('origin/', '').replaceAll('.*/', '')
+                        } else {
+                            env.BRANCH_NAME = sh(
+                                script: 'git branch -r --contains HEAD | grep -E "(origin/dev|origin/main)" | head -1 | sed "s|origin/||" | xargs',
+                                returnStdout: true
+                            ).trim()
+                        }
                     }
                     
                     // Get Docker Hub username from credentials

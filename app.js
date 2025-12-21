@@ -1,6 +1,7 @@
 // app.js
 const express = require("express");
 const app = express();
+const unusedVariable = "this will cause linting error"; // ESLint error: unused variable
 
 app.get("/", (req, res) => {
   res

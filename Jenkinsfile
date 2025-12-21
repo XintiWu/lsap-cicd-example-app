@@ -114,8 +114,11 @@ pipeline {
                             // Staging Environment (dev branch)
                             stage('Read Version') {
                                 script {
-                                    def packageJson = readJSON file: 'package.json'
-                                    env.APP_VERSION = packageJson.version
+                                    // Read version from package.json using node (since npm install already ran)
+                                    env.APP_VERSION = sh(
+                                        script: 'node -p "require(\'./package.json\').version"',
+                                        returnStdout: true
+                                    ).trim()
                                     echo "Application version: ${env.APP_VERSION}"
                                 }
                             }

@@ -5,7 +5,7 @@ const app = express();
 app.get("/", (req, res) => {
   res
     .status(200)
-    .send("<h1>Welcome to the CI/CD Workshop!</h1><p>Testing Phase 1: Staging Deployment</p>");
+    .send("<h1>test 01 !</h1><p>Testing Phase 1: Staging Deployment</p>");
 });
 
 app.get('/time', (req, res) => {

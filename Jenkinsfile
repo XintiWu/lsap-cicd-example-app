@@ -10,6 +10,12 @@ pipeline {
     }
     
     stages {
+        stage('Install Dependencies') {
+            steps {
+                sh 'npm install'
+            }
+        }
+        
         stage('Static Analysis') {
             steps {
                 script {

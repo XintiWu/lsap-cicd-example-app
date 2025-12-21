@@ -10,6 +10,21 @@ pipeline {
     }
     
     stages {
+        stage('Get Branch Name') {
+            steps {
+                script {
+                    // Get branch name from git if BRANCH_NAME is not set
+                    if (!env.BRANCH_NAME || env.BRANCH_NAME.isEmpty()) {
+                        env.BRANCH_NAME = sh(
+                            script: 'git rev-parse --abbrev-ref HEAD | sed "s|origin/||"',
+                            returnStdout: true
+                        ).trim()
+                    }
+                    echo "Current branch: ${env.BRANCH_NAME}"
+                }
+            }
+        }
+        
         stage('Install Dependencies') {
             steps {
                 sh 'npm install'
@@ -27,13 +42,24 @@ pipeline {
         
         stage('Build & Deploy') {
             when {
-                anyOf {
-                    branch 'dev'
-                    branch 'main'
+                expression {
+                    def branch = env.BRANCH_NAME ?: sh(
+                        script: 'git rev-parse --abbrev-ref HEAD | sed "s|origin/||"',
+                        returnStdout: true
+                    ).trim()
+                    return branch == 'dev' || branch == 'main'
                 }
             }
             steps {
                 script {
+                    // Ensure branch name is set
+                    if (!env.BRANCH_NAME || env.BRANCH_NAME.isEmpty()) {
+                        env.BRANCH_NAME = sh(
+                            script: 'git rev-parse --abbrev-ref HEAD | sed "s|origin/||"',
+                            returnStdout: true
+                        ).trim()
+                    }
+                    
                     // Get Docker Hub username from credentials
                     withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
                         env.DOCKER_HUB_USER = "${DOCKER_USER}"

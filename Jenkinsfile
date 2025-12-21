@@ -5,8 +5,8 @@ pipeline {
         DISCORD_WEBHOOK = credentials('discord-webhook-url')
         APP_NAME = 'myapp'
         // User information for notifications
-        USER_NAME = credentials('user-name') ?: 'Your Name'
-        STUDENT_ID = credentials('student-id') ?: 'Your Student ID'
+        USER_NAME = credentials('user-name')
+        STUDENT_ID = credentials('student-id')
     }
     
     stages {
